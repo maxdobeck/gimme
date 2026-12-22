@@ -24,6 +24,12 @@ fn cli() -> Command {
                 .action(clap::ArgAction::SetTrue)
                 .help("Find all URL hyperlinks"),
         )
+        .arg(
+            Arg::new("host")
+                .long("host")
+                .action(clap::ArgAction::SetTrue)
+                .help("Find hosts and group ports (e.g. host:22,80)"),
+        )
 }
 
 fn run(cmds: &ArgMatches, input: &str) {
@@ -48,6 +54,14 @@ fn run(cmds: &ArgMatches, input: &str) {
         match links.len() {
             0 => println!("No links found"),
             _ => links.iter().for_each(|l| println!("{}", l)),
+        }
+    };
+
+    if cmds.get_flag("host") {
+        let hosts = gimme::hosts::find_hosts(input);
+        match hosts.len() {
+            0 => println!("No hosts found"),
+            _ => hosts.iter().for_each(|h| println!("{}", h)),
         }
     }
 }

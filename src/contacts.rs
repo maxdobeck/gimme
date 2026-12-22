@@ -1,7 +1,5 @@
-extern crate linkify;
 extern crate regex;
 
-use linkify::{LinkFinder, LinkKind};
 use regex::Regex;
 
 /// Extend std::String/std::&str to easily call an <Option> is_email or is_phone_number check
@@ -38,9 +36,9 @@ pub fn find_emails(source: &str) -> Vec<String> {
         static ref CANDIDATE_RE: Regex = Regex::new(
             r#"(?x)
             (?:
-                "(?:\\.|[^"\\])*"(?:\.(?:"(?:\\.|[^"\\])*"|[^\s@<>(),;:"\\\[\]]+))*
+                "(?:\\.|[^"\\])*"(?:\.(?:"(?:\\.|[^"\\])*"|[^\s@<>(),;:"\\\[=\]]+))*
                 |
-                [^\s@<>(),;:"\\\[\]]+
+                [^\s@<>(),;:"\\\[=\]]+
             )
             @
             (?: \[[^\]\s]+\] | [A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)* )
@@ -49,16 +47,16 @@ pub fn find_emails(source: &str) -> Vec<String> {
         .unwrap();
     }
 
+    // Note: `=` is legal RFC atext so `strict_email` accepts it, but in free text
+    // we exclude `=` from the local-part pattern so log labels like `email=foo@bar.com`
+    // don't swallow the `email=` prefix.
     let mut emails: Vec<String> = CANDIDATE_RE
         .find_iter(source)
+        .filter(|m| has_clean_boundaries(source, m.start(), m.end()))
         .map(|m| m.as_str())
         .filter(|candidate| strict_email(candidate))
         .map(|s| s.to_string())
         .collect();
-    let mut linkify_emails = double_check_emails(source);
-    linkify_emails.sort();
-    linkify_emails.dedup();
-    emails.append(&mut linkify_emails);
     emails.sort();
     for email in &mut emails {
         *email = email.to_lowercase();
@@ -67,16 +65,57 @@ pub fn find_emails(source: &str) -> Vec<String> {
     emails
 }
 
-/// Double_check_emails is a safety net that uses LinkFinder
-/// Just to make sure nothing is missed due to the simplistic regex in `find_emails`
-/// TODO rename this or replace the regex fn i wrote
-fn double_check_emails(source: &str) -> Vec<String> {
-    let mut link_finder = LinkFinder::new();
-    link_finder.kinds(&[LinkKind::Email]);
-    let linkify_emails: Vec<_> = link_finder.links(source).collect();
-    let email_str: Vec<&str> = linkify_emails.iter().map(|email| email.as_str()).collect();
-    let emails: Vec<String> = email_str.iter().map(|email| email.to_string()).collect();
-    emails
+fn has_clean_boundaries(source: &str, start: usize, end: usize) -> bool {
+    let before = &source[..start];
+    let prev_ok = match before.chars().next_back() {
+        None => true,
+        Some(c)
+            if c.is_whitespace()
+                || matches!(c, '(' | '<' | '[' | '{' | '\'' | ',' | ';' | ':' | '=') =>
+        {
+            true
+        }
+        Some('"') => {
+            // Opening quote around an address (e.g. JSON `"key": "a@b.com"`) is allowed;
+            // a closing quote mid-token (`just"not"right@...`) is rejected.
+            match before[..before.len() - 1].chars().next_back() {
+                None => true,
+                Some(ch) => {
+                    ch.is_whitespace()
+                        || matches!(ch, '(' | '<' | '[' | '{' | ',' | ';' | ':' | '=')
+                }
+            }
+        }
+        _ => false,
+    };
+
+    if !prev_ok {
+        return false;
+    }
+
+    let rest = &source[end..];
+    if rest.starts_with('@') || rest.starts_with("..") {
+        return false;
+    }
+    match rest.chars().next() {
+        None => true,
+        Some(c)
+            if c.is_whitespace() || matches!(c, ')' | '>' | ']' | '}' | ',' | ';' | '"' | '\'') =>
+        {
+            true
+        }
+        Some('.') => {
+            // Allow a single sentence-ending period like "alice@example.com."
+            let after_dot = &rest[1..];
+            !after_dot.starts_with('.')
+                && !after_dot
+                    .chars()
+                    .next()
+                    .map(|ch| ch.is_ascii_alphanumeric())
+                    .unwrap_or(false)
+        }
+        _ => false,
+    }
 }
 
 /// find_phone_nums goes through every str in the argument and performs
@@ -358,6 +397,69 @@ mod tests {
         );
         assert!(found.contains(&"\"much.more than\"@example.org".to_string()));
         assert!(found.contains(&"simple@example.com".to_string()));
+    }
+
+    #[test]
+    fn key_value_log_prefixes_not_swallowed() {
+        assert_eq!(
+            super::find_emails("email=alice@example.com"),
+            vec!["alice@example.com"]
+        );
+        assert_eq!(
+            super::find_emails("2026-12-22 INFO email=bob.smith@example.org, status=ok"),
+            vec!["bob.smith@example.org"]
+        );
+        assert_eq!(
+            super::find_emails(r#"<a href="mailto:carol@example.com">mail</a>"#),
+            vec!["carol@example.com"]
+        );
+    }
+
+    #[test]
+    fn equals_sign_valid_in_local_part_for_strict_email() {
+        assert!(super::strict_email("alice=smith@example.com"));
+        assert!(super::strict_email("email=alice@example.com"));
+    }
+
+    #[test]
+    fn invalid_strings_do_not_leak_partial_email_substrings() {
+        assert_eq!(
+            super::find_emails(r#"just"not"right@example.com"#),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            super::find_emails(&format!("{}@example.com", "a".repeat(65))),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            super::find_emails("my_email@domain..com"),
+            Vec::<String>::new()
+        );
+        assert_eq!(super::find_emails("foo@bar@baz.com"), Vec::<String>::new());
+        assert_eq!(
+            super::find_emails("not-an-email and 12345"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn json_and_html_quoted_addresses_extract_cleanly() {
+        assert_eq!(
+            super::find_emails(r#"{"contact": "Json@Example.com"}"#),
+            vec!["json@example.com"]
+        );
+        assert_eq!(
+            super::find_emails(r#"<a href="mailto:html@example.org">link</a>"#),
+            vec!["html@example.org"]
+        );
+    }
+
+    #[test]
+    fn sentence_punctuation_around_valid_emails_still_extracts() {
+        assert_eq!(
+            super::find_emails("Send to Alice@Example.com. Or (bob@example.org), please."),
+            vec!["alice@example.com", "bob@example.org"]
+        );
     }
 
     // phone number tests

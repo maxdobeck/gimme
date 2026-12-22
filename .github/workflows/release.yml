@@ -51,7 +51,7 @@ jobs:
       run: cargo build --release --locked
 
     - name: Upload binaries as artifacts
-      uses: actions/upload-artifact@v2
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ matrix.asset_name }}
         path: ${{ matrix.artifact_name }}

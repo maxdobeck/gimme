@@ -23,7 +23,22 @@ fn read_stdin(mut reader: impl Read) -> String {
 /// Read from the clipboard in an interactive terminal, or from STDIN when
 /// piped/redirected (e.g. `cat notes.txt | gimme --email`).
 pub fn get_input() -> String {
-    select_input(io::stdin().is_terminal(), get_stdin, get_clipboard)
+    get_input_with_origin().0
+}
+
+/// Like `get_input`, but also returns `"clipboard"` or `"stdin"` for diagnostics.
+pub fn get_input_with_origin() -> (String, &'static str) {
+    let origin = input_origin(io::stdin().is_terminal());
+    let value = select_input(origin == "clipboard", get_stdin, get_clipboard);
+    (value, origin)
+}
+
+fn input_origin(stdin_is_terminal: bool) -> &'static str {
+    if stdin_is_terminal {
+        "clipboard"
+    } else {
+        "stdin"
+    }
 }
 
 fn select_input(
@@ -44,6 +59,12 @@ mod tests {
     fn reads_stdin_until_eof() {
         let data = "alice@example.com\nhttps://example.com\n";
         assert_eq!(super::read_stdin(data.as_bytes()), data);
+    }
+
+    #[test]
+    fn input_origin_labels_match_selection() {
+        assert_eq!(super::input_origin(true), "clipboard");
+        assert_eq!(super::input_origin(false), "stdin");
     }
 
     #[test]

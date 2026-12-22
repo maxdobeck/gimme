@@ -53,9 +53,14 @@ fn run(cmds: &ArgMatches, input: &str) {
 }
 
 fn main() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
+
     let cmds = cli().get_matches();
-    let input = sources::get_input();
+    let (input, origin) = sources::get_input_with_origin();
+    log::debug!("reading {} bytes from {}", input.len(), origin);
+    let start = std::time::Instant::now();
     run(&cmds, &input);
+    log::debug!("scan finished in {:?}", start.elapsed());
 }
 
 #[cfg(test)]

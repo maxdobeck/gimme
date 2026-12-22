@@ -1,0 +1,12 @@
+not-an-email
+foo@bar@baz.com
+user@
+@example.com
+my_email@domain..com
+abc.example.com
+just"not"right@example.com
+https://example.com/path
+192.168.1.50
+deadbeefcafebabe
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.com
+plainword

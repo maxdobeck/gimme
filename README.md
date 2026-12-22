@@ -30,11 +30,16 @@ Find all potential phone numbers (from STDIN if piped/redirected, otherwise from
 
 Find all URL hyperlinks (from STDIN if piped/redirected, otherwise from the clipboard).
 
+`gimme --host`
+
+Find hosts (URLs, domains, IPs, or `host:port` tokens) and group ports as `host:22,80` (sorted and deduplicated).
+
 Examples:
 
 ```sh
 cat server.log | gimme --email --phone
 gimme --link < bookmarks.html
+gimme --host < scan.log
 ```
 
 ## Development

@@ -13,3 +13,6 @@ pub mod sources;
 
 /// URL type hyperlinks aka links
 pub mod hyperlinks;
+
+/// Host extraction and port grouping
+pub mod hosts;

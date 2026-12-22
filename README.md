@@ -1,11 +1,11 @@
 # Gimme
 https://crates.io/crates/gimme
 
-Tired of sifting through webpages or long emails for someone's contact info? Pull emails and phone numbers out of your clipboard.
+Tired of sifting through webpages or long emails for someone's contact info? Pull emails and phone numbers out of your clipboard, or pipe text straight into `gimme`.
 
 1. CTRL + A some large document or web page
 1. Run `gimme --email` (or `gimme --phone`) to parse your clipboard for any phone numbers or emails.
-1. gimme should spit out anything it finds in the terminal
+1. `gimme` spits out anything it finds in the terminal. When STDIN is piped or redirected (not a terminal), `gimme` reads STDIN instead of the clipboard.
 
 ### Usage
 Use `cargo install gimme` or build from source with `cargo build`.
@@ -14,19 +14,33 @@ Use `cargo install gimme` or build from source with `cargo build`.
 
 Print help message.
 
+`gimme --version`
+
+Print the current version.
+
 `gimme --email`
 
-Find all emails in your clipboard (searches clipboard by default)
+Find all emails (from STDIN if piped/redirected, otherwise from the clipboard).
 
 `gimme --phone`
 
-Find all potential phone numbers (searches clipboard by default) 
+Find all potential phone numbers (from STDIN if piped/redirected, otherwise from the clipboard).
 
 `gimme --link`
 
-Find all hyperlinks (anchor or links to potential URLs)
+Find all URL hyperlinks (from STDIN if piped/redirected, otherwise from the clipboard).
+
+Examples:
+
+```sh
+cat server.log | gimme --email --phone
+gimme --link < bookmarks.html
+```
 
 ## Development
-On Linux you'll need these to compile:
+Build and test with Cargo:
 
-```xorg-dev pkg-config libasound2-dev libssl-dev cmake libfreetype6-dev libexpat1-dev libxcb-composite0-dev```
+```sh
+cargo test
+cargo build
+```

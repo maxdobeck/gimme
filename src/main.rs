@@ -1,67 +1,80 @@
-use clap::{Arg, app_from_crate};
+use clap::{command, Arg, ArgMatches, Command};
 use gimme::contacts;
-use gimme::sources;
 use gimme::hyperlinks;
+use gimme::sources;
 
-fn main() {
-    include_str!("../Cargo.toml");
-    let cmds = app_from_crate!()
-        .arg(
-            Arg::new("version")
-                .long("version")
-                .help("Print the current version of Gimme")
-                .takes_value(false),
-        )
+fn cli() -> Command {
+    command!()
+        .version(env!("CARGO_PKG_VERSION"))
         .arg(
             Arg::new("email")
                 .long("email")
-                .takes_value(false)
-                .multiple_values(false)
+                .action(clap::ArgAction::SetTrue)
                 .help("Find all emails"),
         )
         .arg(
             Arg::new("phone")
                 .long("phone")
-                .takes_value(false)
-                .help("Find all potential phone numbers")
-                .multiple_values(false),
+                .action(clap::ArgAction::SetTrue)
+                .help("Find all potential phone numbers"),
         )
         .arg(
             Arg::new("link")
-            .long("link")
-            .multiple_values(false)
-            .takes_value(false)
-            .help("Find all URL hyperlinks")
+                .long("link")
+                .action(clap::ArgAction::SetTrue)
+                .help("Find all URL hyperlinks"),
         )
-        .get_matches();
+}
 
-    if cmds.is_present("version") {
-        println!("gimme version {}", env!("CARGO_PKG_VERSION"))
-    }
-
-    let cb = sources::get_clipboard();
-
-    if cmds.is_present("email") {
-        let emails = contacts::find_emails(&cb);
+fn run(cmds: &ArgMatches, input: &str) {
+    if cmds.get_flag("email") {
+        let emails = contacts::find_emails(input);
         match emails.len() {
             0 => println!("No emails found"),
             _ => emails.iter().for_each(|e| println!("{}", e)),
         }
     };
 
-    if cmds.is_present("phone") {
-        let phone_nums = contacts::find_phone_nums(&cb);
+    if cmds.get_flag("phone") {
+        let phone_nums = contacts::find_phone_nums(input);
         match phone_nums.len() {
             0 => println!("No phone numbers found"),
             _ => phone_nums.iter().for_each(|p| println!("{}", p)),
         }
     };
 
-    if cmds.is_present("link") {
-        let links = hyperlinks::find_links(&cb);
+    if cmds.get_flag("link") {
+        let links = hyperlinks::find_links(input);
         match links.len() {
             0 => println!("No links found"),
-            _ => links.iter().for_each( |l| println!("{}", l)),
+            _ => links.iter().for_each(|l| println!("{}", l)),
         }
+    }
+}
+
+fn main() {
+    let cmds = cli().get_matches();
+    let input = sources::get_input();
+    run(&cmds, &input);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn parses_extractor_flags() {
+        let matches = super::cli()
+            .try_get_matches_from(["gimme", "--email", "--link"])
+            .unwrap();
+        assert!(matches.get_flag("email"));
+        assert!(!matches.get_flag("phone"));
+        assert!(matches.get_flag("link"));
+    }
+
+    #[test]
+    fn supports_standard_version_flag() {
+        let err = super::cli()
+            .try_get_matches_from(["gimme", "--version"])
+            .unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
     }
 }

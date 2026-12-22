@@ -1,37 +1,37 @@
-extern crate regex;
 extern crate linkify;
+extern crate regex;
 
-use regex::Regex;
 use linkify::{LinkFinder, LinkKind};
+use regex::Regex;
 
-/// Extend std::String/std::&str to easily call an <Option> is_email or is_phone_number check 
+/// Extend std::String/std::&str to easily call an <Option> is_email or is_phone_number check
 pub trait StringExt {
-    /// Checks if the string is an email.  
+    /// Checks if the string is an email.
     /// Returns None or the String
     fn is_email(&self) -> Option<String>;
     /// Checks if the string is a phone number.
-    /// Returns None or the String 
-    fn is_phone(&self) -> Option<String>;  
+    /// Returns None or the String
+    fn is_phone(&self) -> Option<String>;
 }
 
-/// Extend std::String/std::&str to easily call an <Option> is_email or is_phone_number check 
+/// Extend std::String/std::&str to easily call an <Option> is_email or is_phone_number check
 impl StringExt for &str {
     fn is_email(&self) -> Option<String> {
-        if strict_email(&self) {
+        if strict_email(self) {
             return Some(self.to_string());
         }
         None
     }
 
     fn is_phone(&self) -> Option<String> {
-        if valid_phone(&self) {
+        if valid_phone(self) {
             return Some(self.to_string());
         }
         None
     }
 }
 
-/// find_emails accepts some source &str and returns a vector of all 
+/// find_emails accepts some source &str and returns a vector of all
 /// potential emails, as std::Strings.
 pub fn find_emails(source: &str) -> Vec<String> {
     let mut emails: Vec<String> = source
@@ -92,10 +92,7 @@ fn strict_email(text: &str) -> bool {
         )
         .unwrap();
     }
-    if RE.is_match(text) {
-        return true
-    };
-    false
+    RE.is_match(text)
 }
 
 /// Simple regex check for phone numbers
@@ -113,10 +110,7 @@ fn valid_phone(text: &str) -> bool {
         )
         .unwrap();
     }
-    if RE.is_match(text) {
-        return true
-    }
-    false
+    RE.is_match(text)
 }
 // TODO move these out into a separate test file
 #[cfg(test)]
@@ -133,32 +127,33 @@ mod tests {
     #[test]
     fn should_be_email() {
         // use https://en.wikipedia.org/wiki/Email_address for valid/invalid email examples
-        assert_eq!(super::strict_email("my_email@example.com"), true);
-        assert_eq!(super::strict_email("my_emaildomain.com"), false);
-        assert_eq!(super::strict_email("my_email@domaincom"), false);
-        assert_eq!(super::strict_email("my_emaildomaincom"), false);
-        assert_eq!(super::strict_email("my.email+1@example.com"), true);
-        assert_eq!(super::strict_email("fname1202@domain.com"), true);
-        assert_eq!(super::strict_email("user%example.com@example.org"), true);
-        assert_eq!(super::strict_email("@example.com"), true);
-        assert_eq!(super::strict_email("wrong@email@example.com"), false);
+        assert!(super::strict_email("my_email@example.com"));
+        assert!(!super::strict_email("my_emaildomain.com"));
+        assert!(!super::strict_email("my_email@domaincom"));
+        assert!(!super::strict_email("my_emaildomaincom"));
+        assert!(super::strict_email("my.email+1@example.com"));
+        assert!(super::strict_email("fname1202@domain.com"));
+        assert!(super::strict_email("user%example.com@example.org"));
+        assert!(super::strict_email("@example.com"));
+        assert!(!super::strict_email("wrong@email@example.com"));
     }
 
     #[test]
     fn no_email_duplicates() {
         let sample = "hello my email is frank.roosevelt@whitehouse.gov, one more time that is frank.roosevelt@whitehouse.gov.  Just to be sure... frank.roosevelt@whitehouse.gov";
-        let emails = super::find_emails(&sample);
+        let emails = super::find_emails(sample);
         assert_eq!(emails.len(), 1);
 
-        let case_sensitive = "my tall email is EXAMPLE@EXAMPLE.COM. My short email is example@example.com.";
-        let case_emails = super::find_emails(&case_sensitive);
-        assert_eq!(case_emails.len(),1);
+        let case_sensitive =
+            "my tall email is EXAMPLE@EXAMPLE.COM. My short email is example@example.com.";
+        let case_emails = super::find_emails(case_sensitive);
+        assert_eq!(case_emails.len(), 1);
     }
 
     // phone number tests
     #[test]
     fn valid_phone_number() {
-        vec![
+        [
             "18005551234",
             "5553920011",
             "1 (800) 233-2010",
@@ -166,13 +161,13 @@ mod tests {
             "+86 800 555 1234",
         ]
         .iter()
-        .for_each(|n| assert_eq!(super::valid_phone(n), true));
+        .for_each(|n| assert!(super::valid_phone(n)));
     }
 
     #[test]
     fn invalid_phone_number() {
-        vec!["123", "1", "(800)", "+1"]
+        ["123", "1", "(800)", "+1"]
             .iter()
-            .for_each(|n| assert_eq!(super::valid_phone(n), false));
+            .for_each(|n| assert!(!super::valid_phone(n)));
     }
 }
